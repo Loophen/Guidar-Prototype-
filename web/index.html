@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campus Navigator</title>
+<style>
+  :root { --bg:#0f1720; --card:#1a2533; --fg:#e8eef5; --muted:#8fa2b7; --accent:#38bdf8; --ok:#4ade80; --bad:#f87171; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width: 480px; margin: 0 auto; padding: 16px; display:grid; gap:12px; }
+  h1 { font-size: 1.2rem; margin: 4px 0; }
+  .card { background:var(--card); border-radius:14px; padding:14px; }
+  label { font-size:.8rem; color:var(--muted); display:block; margin-bottom:4px; }
+  select, button, input[type=text], input[type=password] { width:100%; padding:10px; border-radius:10px; border:0; font-size:1rem; }
+  select, input[type=text], input[type=password] { background:#0f1720; color:var(--fg); }
+  button { background:var(--accent); color:#04202e; font-weight:600; cursor:pointer; }
+  button.alt { background:#2b3a4e; color:var(--fg); }
+  button.danger { background:var(--bad); color:#2a0606; }
+  button.tiny { width:auto; padding:6px 10px; font-size:.8rem; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .stack { display:grid; gap:10px; }
+  #compass { display:flex; flex-direction:column; align-items:center; gap:6px; }
+  #arrow { width:140px; height:140px; transition: transform .25s; }
+  #dist { font-size:2rem; font-weight:700; }
+  #next { color:var(--muted); text-align:center; }
+  ol { margin:6px 0 0 18px; padding:0; color:var(--muted); }
+  .arrived #arrow path { fill: var(--ok); }
+  .small { font-size:.8rem; color:var(--muted); }
+  .err { color:var(--bad); font-size:.85rem; min-height:1.1em; margin:0; }
+  .top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .badge { background:#2b3a4e; border-radius:999px; padding:2px 8px; font-size:.7rem; margin-left:6px; }
+  .tabs { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+  .tabs button { background:#2b3a4e; color:var(--fg); }
+  .tabs button.on { background:var(--accent); color:#04202e; }
+  table { width:100%; border-collapse:collapse; font-size:.85rem; }
+  td, th { padding:6px 4px; text-align:left; border-bottom:1px solid #2b3a4e; }
+  td select { padding:4px; font-size:.8rem; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>Campus Navigator <span class="small">(prototype)</span></h1>
+    <div id="who" hidden>
+      <span id="whoname" class="small"></span><span id="whorole" class="badge"></span>
+      <button id="logout" class="alt tiny">Log out</button>
+    </div>
+  </div>
+
+  <!-- ===== logged out: login / sign up ===== -->
+  <section id="authview" class="card" hidden>
+    <div class="tabs">
+      <button id="tab-login" class="on" type="button">Log in</button>
+      <button id="tab-signup" type="button">Sign up</button>
+    </div>
+    <form id="authform" class="stack" autocomplete="on">
+      <div><label for="a-user">Username</label>
+        <input type="text" id="a-user" name="username" autocomplete="username" required
+               minlength="3" maxlength="24" pattern="[A-Za-z0-9_.\-]+"></div>
+      <div><label for="a-pass">Password</label>
+        <input type="password" id="a-pass" name="password" required minlength="8" maxlength="128"
+               autocomplete="current-password"></div>
+      <div id="signup-extra" hidden>
+        <div><label for="a-pass2">Confirm password</label>
+          <input type="password" id="a-pass2" autocomplete="new-password"></div>
+        <div style="margin-top:10px"><label for="a-dept">Department</label>
+          <select id="a-dept"><option>BSIT</option><option>BSIS</option></select></div>
+      </div>
+      <p class="err" id="autherr" role="alert"></p>
+      <button type="submit" id="authsubmit">Log in</button>
+      <p class="small" id="authhint">Signing up creates a student account. Passwords need at least 8 characters.</p>
+    </form>
+  </section>
+
+  <!-- ===== logged in: navigator ===== -->
+  <div id="appview" class="stack" hidden>
+    <div class="card">
+      <div class="row">
+        <div><label for="dept">Department</label>
+          <select id="dept"><option>BSIT</option><option>BSIS</option></select></div>
+        <div><label for="dest">Go to</label><select id="dest"></select></div>
+      </div>
+      <p id="sched" class="small"></p>
+    </div>
+
+    <div class="card" id="compass">
+      <svg id="arrow" viewBox="-50 -50 100 100">
+        <circle r="46" fill="none" stroke="#2b3a4e" stroke-width="3"/>
+        <path d="M0,-36 L20,14 L0,6 L-20,14 Z" fill="#38bdf8"/>
+      </svg>
+      <div id="dist">--</div>
+      <div id="next">Pick a destination and press Start.</div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <button id="go">Start (use GPS)</button>
+        <button id="sim" class="alt">Simulate position</button>
+      </div>
+      <p class="small"><label style="display:inline"><input type="checkbox" id="share">
+        Also drive the Arduino device (sends my position to the server)</label></p>
+      <p class="small" id="status"></p>
+    </div>
+
+    <div class="card">
+      <label>Test controls (no GPS or compass needed, works on a computer)</label>
+      <div class="row">
+        <div><label for="at">I am at</label><select id="at"></select></div>
+        <div><label for="hd">Facing <span id="hdv">0</span>&deg; (0 = north)</label>
+          <input type="range" id="hd" min="0" max="359" value="0" style="width:100%"></div>
+      </div>
+    </div>
+
+    <div class="card"><label>Route</label><ol id="steps"></ol></div>
+
+    <!-- ===== admin only ===== -->
+    <div class="card" id="adminview" hidden>
+      <label>Admin: users</label>
+      <table>
+        <thead><tr><th>User</th><th>Dept</th><th>Role</th><th></th></tr></thead>
+        <tbody id="users"></tbody>
+      </table>
+      <p class="err" id="adminerr" role="alert"></p>
+    </div>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let me = null, mode = 'login';
+let places = [], watchId = null, heading = 0, curFloor = 1, last = null, beepTimer = null, audio = null;
+let orientationBound = false;
+
+// ---------- small helpers ----------
+async function api(path, body) {
+  const opts = body === undefined ? {} : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+  const r = await fetch(path, opts);
+  const isJson = (r.headers.get('Content-Type') || '').includes('application/json');
+  const data = isJson ? await r.json().catch(() => ({})) : {};
+  if (r.status === 401 && me && path !== '/api/login') { showLoggedOut(); }
+  if (!r.ok && !isJson) {
+    // an HTML 404/501 means something other than server.py answered
+    throw new Error("Can't reach the Campus Navigator server (" + r.status + "). Start it with " +
+      "python3 backend/server.py and open http://localhost:8000 (not the file, Live Server or " +
+      "another web server).");
+  }
+  if (!r.ok) throw new Error(data.error || ('Request failed (' + r.status + ')'));
+  return data;
+}
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// ---------- login / sign up ----------
+function setMode(m) {
+  mode = m;
+  $('tab-login').classList.toggle('on', m === 'login');
+  $('tab-signup').classList.toggle('on', m === 'signup');
+  $('signup-extra').hidden = m !== 'signup';
+  $('a-pass2').required = m === 'signup';
+  $('a-pass').autocomplete = m === 'signup' ? 'new-password' : 'current-password';
+  $('authsubmit').textContent = m === 'signup' ? 'Create account' : 'Log in';
+  $('autherr').textContent = '';
+}
+$('tab-login').onclick = () => setMode('login');
+$('tab-signup').onclick = () => setMode('signup');
+
+$('authform').onsubmit = async e => {
+  e.preventDefault();
+  $('autherr').textContent = '';
+  const username = $('a-user').value.trim(), password = $('a-pass').value;
+  try {
+    if (mode === 'signup') {
+      if (password !== $('a-pass2').value) throw new Error('Passwords do not match.');
+      await api('/api/signup', { username, password, dept: $('a-dept').value });
+    } else {
+      await api('/api/login', { username, password });
+    }
+    $('authform').reset();
+    await boot();
+  } catch (err) { $('autherr').textContent = err.message; }
+};
+
+$('logout').onclick = async () => {
+  try { await api('/api/logout', {}); } catch (_) {}
+  showLoggedOut();
+};
+
+function showLoggedOut() {
+  me = null;
+  stopNavigation();
+  $('authview').hidden = false;
+  $('appview').hidden = true;
+  $('who').hidden = true;
+  setMode('login');
+}
+
+// ---------- admin panel ----------
+async function loadUsers() {
+  $('adminerr').textContent = '';
+  try {
+    const users = await api('/api/admin/users');
+    $('users').innerHTML = users.map(u => `
+      <tr>
+        <td>${esc(u.username)}</td><td>${esc(u.dept)}</td>
+        <td><select data-role="${esc(u.username)}">
+          <option value="student"${u.role === 'student' ? ' selected' : ''}>student</option>
+          <option value="admin"${u.role === 'admin' ? ' selected' : ''}>admin</option></select></td>
+        <td><button class="danger tiny" data-del="${esc(u.username)}">Delete</button></td>
+      </tr>`).join('');
+  } catch (err) { $('adminerr').textContent = err.message; }
+}
+$('users').onclick = async e => {
+  const name = e.target.dataset && e.target.dataset.del;
+  if (!name || !confirm('Delete user ' + name + '?')) return;
+  try { await api('/api/admin/delete-user', { username: name }); loadUsers(); }
+  catch (err) { $('adminerr').textContent = err.message; }
+};
+$('users').onchange = async e => {
+  const name = e.target.dataset && e.target.dataset.role;
+  if (!name) return;
+  try { await api('/api/admin/set-role', { username: name, role: e.target.value }); }
+  catch (err) { $('adminerr').textContent = err.message; }
+  loadUsers();
+};
+
+// ---------- navigator ----------
+async function startApp() {
+  places = await api('/api/places');
+  $('dest').innerHTML = places.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+  $('at').innerHTML = '<option value="">(choose a place)</option>' +
+    places.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+  $('dept').value = me.dept;       // department saved at sign up
+  $('dept').onchange = loadSchedule;
+  await loadSchedule();
+}
+
+async function loadSchedule() {
+  const s = await api('/api/schedule?dept=' + encodeURIComponent($('dept').value));
+  if (s.next) {
+    $('sched').textContent = `Next class: ${s.next.subject} at ${s.next.start} in ${s.next.room_name}`;
+    $('dest').value = s.next.room;   // schedule picks the destination
+  } else {
+    $('sched').textContent = 'No more classes today for ' + s.dept + '.';
+  }
+}
+
+function setPosition(lat, lng, floor = 1) {
+  last = { lat, lng };
+  curFloor = floor;
+  update();
+}
+
+async function update() {
+  if (!last || !me) return;
+  const dest = $('dest').value;
+  let g;
+  try { g = await api(`/api/guidance?lat=${last.lat}&lng=${last.lng}&heading=${heading}&to=${encodeURIComponent(dest)}&floor=${curFloor}`); }
+  catch (err) { $('status').textContent = err.message; return; }
+  if (g.error) { $('status').textContent = g.error; return; }
+  if ($('share').checked) {
+    api('/api/state', { lat: last.lat, lng: last.lng, heading, dest, floor: curFloor }).catch(() => {});
+  }
+  document.body.classList.toggle('arrived', !!g.arrived);
+  $('arrow').style.transform = `rotate(${g.arrow}deg)`;
+  $('dist').textContent = g.arrived ? 'Arrived!' : g.distance_m + ' m';
+  $('next').textContent = g.arrived ? g.dest_name : 'Heading to ' + g.next_name;
+  $('steps').innerHTML = g.steps.map(s => `<li>${esc(s)}</li>`).join('');
+  scheduleBeep(g.arrived ? -1 : g.beep_ms, Math.abs(g.arrow) > 90);
+}
+
+// same beep rules as the Arduino: faster when close, double low beep if behind
+function scheduleBeep(ms, behind) {
+  clearTimeout(beepTimer);
+  if (ms < 0) { beep(1800, 200); return; }
+  const loop = () => { behind ? (beep(500, 80), setTimeout(() => beep(500, 80), 160)) : beep(1000, 60);
+                       beepTimer = setTimeout(loop, ms); };
+  loop();
+}
+function beep(hz, ms) {
+  audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+  const o = audio.createOscillator(); o.frequency.value = hz; o.connect(audio.destination);
+  o.start(); o.stop(audio.currentTime + ms / 1000);
+}
+function stopNavigation() {
+  clearTimeout(beepTimer);
+  if (watchId) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+  last = null;
+}
+
+// Phone compass. iPhones report webkitCompassHeading and ask permission first;
+// Android reports an absolute alpha. On a computer there is no compass: use the slider.
+async function enableCompass() {
+  if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
+    try { await DeviceOrientationEvent.requestPermission(); } catch (_) {}
+  }
+  if (orientationBound) return;
+  orientationBound = true;
+  const onOrient = e => {
+    let h = null;
+    if (e.webkitCompassHeading != null) h = e.webkitCompassHeading;
+    else if (e.absolute && e.alpha != null) h = (360 - e.alpha) % 360;
+    if (h == null) return;
+    if (Math.abs(((h - heading + 540) % 360) - 180) < 5) return;   // ignore jitter
+    heading = h;
+    $('hd').value = Math.round(h); $('hdv').textContent = Math.round(h);
+    update();
+  };
+  window.addEventListener('deviceorientationabsolute', onOrient);
+  window.addEventListener('deviceorientation', onOrient);
+}
+
+// Test controls: pick where you are and which way you face (works on a computer too)
+$('at').onchange = () => {
+  const p = places.find(x => x.id === $('at').value);
+  if (!p) return;
+  if (watchId) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+  $('status').textContent = 'Test position: ' + p.name + ' (floor ' + p.floor + ')';
+  setPosition(p.lat, p.lng, p.floor);
+};
+$('hd').oninput = () => { $('hdv').textContent = $('hd').value; };
+$('hd').onchange = () => { heading = +$('hd').value; update(); };
+
+$('go').onclick = () => {
+  if (!navigator.geolocation) { $('status').textContent = 'No GPS in this browser.'; return; }
+  if (watchId) navigator.geolocation.clearWatch(watchId);
+  watchId = navigator.geolocation.watchPosition(
+    p => setPosition(p.coords.latitude, p.coords.longitude),
+    e => $('status').textContent = 'GPS error: ' + e.message + ' (GPS needs https or localhost)',
+    { enableHighAccuracy: true });
+  enableCompass();
+  $('status').textContent = 'Waiting for GPS...';
+};
+
+// walk-through without GPS: start at the gate, tap to step forward along the route
+let simRoute = null, simIndex = 0;
+$('sim').onclick = async () => {
+  if (watchId) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+  if (!simRoute || simRoute.dest !== $('dest').value) {
+    const g0 = await api(`/api/guidance?lat=7.3&lng=125.68&heading=0&to=${encodeURIComponent($('dest').value)}`);
+    simRoute = { dest: $('dest').value, nodes: g0.path.map(id => places.find(p => p.id === id)) };
+    simIndex = 0;
+    $('status').textContent = 'Simulating: tap this button to move to the next point.';
+  } else {
+    simIndex = Math.min(simIndex + 1, simRoute.nodes.length - 1);
+  }
+  const n = simRoute.nodes[simIndex];
+  $('at').value = n.id;
+  setPosition(n.lat, n.lng, n.floor);
+};
+
+// ---------- start-up ----------
+async function boot() {
+  const { user } = await api('/api/me');
+  if (!user) { showLoggedOut(); return; }
+  me = user;
+  $('authview').hidden = true;
+  $('appview').hidden = false;
+  $('who').hidden = false;
+  $('whoname').textContent = me.username;
+  $('whorole').textContent = me.role;
+  $('adminview').hidden = me.role !== 'admin';
+  simRoute = null;
+  await startApp();
+  if (me.role === 'admin') loadUsers();
+}
+boot().catch(err => { showLoggedOut(); $('autherr').textContent = err.message; });
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Profile</title>
+    <style>
+  :root { --bg:#0f1720; --card:#1a2533; --fg:#e8eef5; --muted:#8fa2b7; --accent:#38bdf8; --ok:#4ade80; --bad:#f87171; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width: 480px; margin: 0 auto; padding: 16px; display:grid; gap:12px; }
+  h1 { font-size: 1.2rem; margin: 4px 0; }
+  .card { background:var(--card); border-radius:14px; padding:14px; }
+  label { font-size:.8rem; color:var(--muted); display:block; margin-bottom:4px; }
+  select, button, input[type=text], input[type=password] { width:100%; padding:10px; border-radius:10px; border:0; font-size:1rem; }
+  select, input[type=text], input[type=password] { background:#0f1720; color:var(--fg); }
+  button { background:var(--accent); color:#04202e; font-weight:600; cursor:pointer; }
+  button.alt { background:#2b3a4e; color:var(--fg); }
+  button.danger { background:var(--bad); color:#2a0606; }
+  button.tiny { width:auto; padding:6px 10px; font-size:.8rem; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .stack { display:grid; gap:10px; }
+  #compass { display:flex; flex-direction:column; align-items:center; gap:6px; }
+  #arrow { width:140px; height:140px; transition: transform .25s; }
+  #dist { font-size:2rem; font-weight:700; }
+  #next { color:var(--muted); text-align:center; }
+  ol { margin:6px 0 0 18px; padding:0; color:var(--muted); }
+  .arrived #arrow path { fill: var(--ok); }
+  .small { font-size:.8rem; color:var(--muted); }
+  .err { color:var(--bad); font-size:.85rem; min-height:1.1em; margin:0; }
+  .top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .badge { background:#2b3a4e; border-radius:999px; padding:2px 8px; font-size:.7rem; margin-left:6px; }
+  .tabs { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+  .tabs button { background:#2b3a4e; color:var(--fg); }
+  .tabs button.on { background:var(--accent); color:#04202e; }
+  table { width:100%; border-collapse:collapse; font-size:.85rem; }
+  td, th { padding:6px 4px; text-align:left; border-bottom:1px solid #2b3a4e; }
+  td select { padding:4px; font-size:.8rem; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+    <main>
+            <div class="card">
+                <h1>User Profile</h1>
+                <div class="stack">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" name="username" placeholder="Enter your username">
+                </div>
+                <div class="stack">
+                    <label for="email">Email</label>
+                    <input type="text" id="email" name="email" placeholder="Enter your email">
+                </div>
+                <div class="stack">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" placeholder="Enter your password">
+                </div>
+                <br>
+                <button type="submit">Update Profile</button>
+    </main>
+</body>
+</html>
